@@ -25,7 +25,7 @@ Windows·macOS·Android 무료 오픈소스 앱
 **문서를 외부 서버에 올리지 않고 내 PC에서 처리합니다.**
 
 - 가린 쪽은 글자 정보를 없애고, 저장한 뒤 다시 검사
-- 합치기·나누기·서명·OCR·Office 변환
+- 합치기·나누기·서명·OCR·Office 변환(Windows)
 - 무료 오픈소스 (MIT)
 
 ### 모두의 ZIP
