@@ -235,68 +235,26 @@ def page(title, width, css, body, font_css, extra_js=""):
 # B: 앱을 고르면 그 앱 하나를 크게 보여 준다. JS 가 없으면 전부 펼쳐 보인다.
 def design():
     css = """
-.split{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start}
-.pick{display:none;list-style:none;background:var(--ad-card);border-radius:var(--ad-r-card);padding:8px}
-.js .pick{display:grid;gap:4px}
-.pick button{width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;border-radius:var(--ad-r-box);background:none;color:var(--ad-text);font:600 15px var(--ad-font);text-align:left;cursor:pointer}
-.pick button[aria-selected=true]{background:var(--ad-fill)}
-.panels{display:grid;gap:16px}
-html:not(.js) .split{grid-template-columns:minmax(0,1fr)}
-.panel{background:var(--ad-card);border-radius:var(--ad-r-card);padding:40px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;min-height:420px;justify-content:center}
-.panel[hidden]{display:none}
-.panel h2{font-size:28px;font-weight:700}
-.panel .desc{font-size:17px;font-weight:600;max-width:28em}
-.feat{list-style:none;padding:0;margin:4px 0;display:grid;gap:8px;text-align:left;max-width:30em;font-size:15px}
-.feat li{position:relative;padding-left:22px}
-.feat li::before{content:"✓";position:absolute;left:0;color:#0066d6;font-weight:700}
-.panel .btn{min-height:52px;font-size:17px;padding:0 40px;margin-top:12px;width:100%;max-width:320px}
-.panel .btn.apk,.panel .btn.mac{margin-top:0}
-.panel .meta{justify-content:center}
-@media(max-width:640px){
- .split{grid-template-columns:minmax(0,1fr);gap:12px}
- .js .pick{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
- .pick button{flex-direction:column;gap:6px;padding:10px 4px;font-size:13px;text-align:center}
- .panel{padding:32px 16px;min-height:0}
-}
+.intro{padding:56px 0 44px;max-width:760px}.intro h2{font-size:clamp(32px,5vw,52px);font-weight:800;line-height:1.2;letter-spacing:-.04em}.intro p{color:var(--ad-sub);font-size:17px;margin-top:16px}.pick{display:flex;gap:8px;flex-wrap:wrap;list-style:none;margin:0 0 24px}.pick a{display:block;padding:10px 16px;border-radius:var(--ad-r-pill);background:var(--ad-card);font-size:14px;font-weight:600}.panels{display:grid;gap:20px}.panel{background:var(--ad-card);border-radius:var(--ad-r-card);padding:36px;scroll-margin-top:20px}.app-head{display:flex;gap:14px;align-items:center}.app-head h2{font-size:22px;font-weight:700}.app-head .desc{font-size:13px}.panel-grid{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;margin-top:24px}.copy h3{font-size:28px;line-height:1.3;letter-spacing:-.03em}.copy>p{color:var(--ad-sub);font-size:15px;margin:12px 0}.feat{list-style:none;margin:16px 0;display:grid;gap:0;font-size:15px}.feat li{border-bottom:1px solid var(--ad-line);padding:10px 0}.visual{border:1px solid var(--ad-line);border-radius:var(--ad-r-box);overflow:hidden;background:var(--ad-fill)}.visual img{display:block;width:100%;height:auto}.visual figcaption{font-size:12px;color:var(--ad-sub);padding:8px 12px}.downloads{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:20px}.downloads .btn{padding:0 18px;font-size:14px}.download-group{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.download-group .meta{padding-left:4px}.versions{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin-top:8px}.versions .meta{display:inline-flex}.warning{font-size:13px;color:var(--ad-sub);margin-top:10px}.warning a{color:var(--link)}@media(max-width:700px){.intro{padding:36px 0 28px}.panel{padding:24px 20px}.panel-grid{grid-template-columns:1fr;gap:20px}.copy h3{font-size:24px}.downloads .btn{flex:1 1 auto}.visual{max-width:100%}}
 """
     picks = panels = ""
-    for i, a in enumerate(APPS):
+    for a in APPS:
         p = parts(a)
         aid = e(a["id"])
-        picks += (f'<li role="presentation"><button type="button" role="tab" id="t-{aid}" aria-controls="{aid}" '
-                  f'aria-selected="{"true" if i == 0 else "false"}">{p["icon"](36)}<span>{p["name"]}</span></button></li>')
-        panels += f"""<section class="panel" id="{aid}" aria-label="{p['name']}" {p['attr']}>{p['icon'](128)}
-<h2>{p['name']}</h2><p class="desc">{e(a["why"])}</p><ul class="feat">{"".join("<li>"+e(x)+"</li>" for x in a["features"])}</ul>{p['note']}{p['btn']}{p['apk']}{p['mac']}<div class="meta">{p['ver']}{p['gh']}</div></section>
-"""
-    js = """
-(function(){
- var tabs=[].slice.call(document.querySelectorAll('.pick button'));
- function show(id,write){
-  if(!tabs.some(function(t){return t.getAttribute('aria-controls')===id}))id=tabs[0].getAttribute('aria-controls');
-  tabs.forEach(function(t){
-   var on=t.getAttribute('aria-controls')===id;
-   t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;
-   document.getElementById(t.getAttribute('aria-controls')).hidden=!on;
-  });
-  if(write)try{history.replaceState(null,'','#'+id)}catch(x){}
- }
- tabs.forEach(function(t){
-  var panel=document.getElementById(t.getAttribute('aria-controls'));
-  panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',t.id);panel.tabIndex=0;
- });
- tabs.forEach(function(t,i){
-  t.addEventListener('click',function(){show(t.getAttribute('aria-controls'),true)});
-  t.addEventListener('keydown',function(ev){
-   var d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[ev.key];if(!d)return;
-   ev.preventDefault();var n=tabs[(i+d+tabs.length)%tabs.length];n.focus();n.click();
-  });
- });
- show(location.hash.slice(1),false);
- addEventListener('hashchange',function(){show(location.hash.slice(1),false)});
-})();
-"""
-    body = f'<div class="split"><ul class="pick" role="tablist" aria-label="앱 고르기">{picks}</ul><div class="panels">{panels}</div></div>'
-    return 840, css, body, js
+        picks += f'<li><a href="#{aid}">{p["name"]}</a></li>'
+        path = SRC / "visuals" / a["visual"] if a.get("visual") else SRC / "icons" / a["icon"]
+        mime = "image/svg+xml" if path.suffix == ".svg" else "image/png"
+        caption = a.get("caption", a["name"] + " 아이콘")
+        headline = a.get("headline", a["name"])
+        caution = '<p class="warning">자동 가림은 빠뜨릴 수 있습니다. 공유 전에 직접 확인해 주세요.</p>' if aid == "capture" else ''
+        # Version labels remain adjacent to their corresponding downloads.
+        panels += f'''<section class="panel" id="{aid}" aria-label="{p['name']}" {p['attr']}>
+<div class="app-head">{p['icon'](52)}<div><h2>{p['name']}</h2><p class="desc">{p['desc']}</p></div></div>
+<div class="panel-grid"><div class="copy"><h3>{e(headline)}</h3><p>{e(a['why'])}</p><ul class="feat">{"".join("<li>"+e(x)+"</li>" for x in a['features'])}</ul>{caution}
+<div class="downloads"><div class="download-group">{p['btn']}<span class="meta">{p['ver']}</span></div><div class="download-group">{p['mac']}</div><div class="download-group">{p['apk']}</div></div><div class="versions meta">{p['gh']}</div></div>
+<figure class="visual"><img src="{data_uri(path,mime)}" alt="{e(caption)}" loading="lazy"><figcaption>{e(caption)}</figcaption></figure></div></section>'''
+    body = f'<div class="intro"><h2>내가 필요한 작업,<br>모두의 앱으로 간편하게</h2><p>문서를 정리하고, 압축을 풀고, 화면을 캡처하세요. 무료 오픈소스 앱을 내 기기에 설치해 사용할 수 있습니다.</p></div><nav aria-label="앱 바로가기"><ul class="pick">{picks}</ul></nav><div class="panels">{panels}</div>'
+    return 1120, css, body, ""
 
 
 def font_face(texts):
