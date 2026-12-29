@@ -219,7 +219,10 @@ html:not(.js) .split{grid-template-columns:minmax(0,1fr)}
 .panel{background:var(--ad-card);border-radius:var(--ad-r-card);padding:40px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;min-height:420px;justify-content:center}
 .panel[hidden]{display:none}
 .panel h2{font-size:28px;font-weight:700}
-.panel .desc{font-size:16px;max-width:28em}
+.panel .desc{font-size:17px;font-weight:600;max-width:28em}
+.feat{list-style:none;padding:0;margin:4px 0;display:grid;gap:8px;text-align:left;max-width:30em;font-size:15px}
+.feat li{position:relative;padding-left:22px}
+.feat li::before{content:"✓";position:absolute;left:0;color:#0066d6;font-weight:700}
 .panel .btn{min-height:52px;font-size:17px;padding:0 40px;margin-top:12px;width:100%;max-width:320px}
 .panel .btn.apk{margin-top:0}
 .panel .meta{justify-content:center}
@@ -237,7 +240,7 @@ html:not(.js) .split{grid-template-columns:minmax(0,1fr)}
         picks += (f'<li role="presentation"><button type="button" role="tab" id="t-{aid}" aria-controls="{aid}" '
                   f'aria-selected="{"true" if i == 0 else "false"}">{p["icon"](36)}<span>{p["name"]}</span></button></li>')
         panels += f"""<section class="panel" id="{aid}" aria-label="{p['name']}" {p['attr']}>{p['icon'](128)}
-<h2>{p['name']}</h2><p class="desc">{p['desc']}</p>{p['note']}{p['btn']}{p['apk']}<div class="meta">{p['ver']}{p['gh']}</div></section>
+<h2>{p['name']}</h2><p class="desc">{e(a["why"])}</p><ul class="feat">{"".join("<li>"+e(x)+"</li>" for x in a["features"])}</ul>{p['note']}{p['btn']}{p['apk']}<div class="meta">{p['ver']}{p['gh']}</div></section>
 """
     js = """
 (function(){
