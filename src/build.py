@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""apps.json 한 곳의 목록으로 시안 A, B, C 와 compare.html 을 만든다.
+
+앱을 늘릴 때: apps.json 에 한 항목을 더하고 icons/ 에 128px PNG 를 넣은 뒤 다시 실행한다.
+빌드할 때 gh api 로 읽은 최신 버전과 .exe 직접 주소를 HTML 에 적는다. 그래서 JS 가 꺼져 있거나
+API 한도를 넘겨도 바로 받을 수 있다. 화면의 API 호출은 더 새 버전이 있을 때만 값을 바꾼다.
+"""
+import base64
+import html
+import io
+import json
+import re
+import subprocess
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parent
+OUT = SRC.parent / "docs"
+APPS = json.loads((SRC / "apps.json").read_text(encoding="utf-8"))
+e = html.escape
+
+
+def latest_release(repo):
+    """최신 릴리스의 (버전, 설치 파일 주소). 못 읽으면 빌드를 멈춘다."""
+    out = subprocess.run(["gh", "api", f"repos/{repo}/releases/latest"], check=True, capture_output=True, text=True).stdout
+    rel = json.loads(out)
+    exe = [x for x in rel["assets"] if x["name"].lower().endswith(".exe")]
+    pick = next((x for x in exe if "-setup-" in x["name"].lower()), exe[0] if exe else None)
+    if not pick:
+        raise SystemExit(f"{repo}: 최신 릴리스에 .exe 가 없음")
+    return re.sub(r"^v", "", rel["tag_name"]), pick["browser_download_url"]
+
+
+for _a in APPS:
+    _a["ver"], _a["url"] = latest_release(_a["repo"])
+
+
+def data_uri(path, mime):
+    return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
+
+
+DARK_VARS = """
+ --ad-bg:#000;--ad-card:#1c1c1e;--ad-fill:#2c2c2e;--ad-line:#38383a;--ad-text:#fff;--ad-sub:#98989f;
+ --ad-blue:#0a6cd6;--link:#409cff;--warn:#ff9f0a;color-scheme:dark;
+"""
+
+BASE_CSS = """
+:root{
+ --ad-font:-apple-system,BlinkMacSystemFont,"ModuSans","Pretendard","Noto Sans KR",system-ui,sans-serif;
+ --ad-bg:#f2f2f7;--ad-card:#fff;--ad-fill:#e6e6eb;--ad-line:#e0e0e5;--ad-text:#1c1c1e;--ad-sub:#6c6c70;
+ --ad-blue:#0066d6;--on-accent:#fff;--link:#0066d6;--warn:#9a5700;
+ --ad-r-card:22px;--ad-r-box:14px;--ad-r-pill:999px;color-scheme:light;
+}
+[data-theme=dark]{""" + DARK_VARS + """}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme]){""" + DARK_VARS + """}
+ :root:not([data-theme]) .icon{filter:drop-shadow(0 0 1px var(--ad-sub))}
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ad-bg);color:var(--ad-text);font-family:var(--ad-font);line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+.wrap{max-width:var(--w);margin:0 auto;padding:24px 16px 40px}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:24px}
+h1{font-size:32px;font-weight:800;line-height:1.2}
+header p{color:var(--ad-sub);font-size:15px;margin-top:4px;text-wrap:balance}
+[data-theme=dark] .icon{filter:drop-shadow(0 0 1px var(--ad-sub))}
+.nb{white-space:nowrap}
+h2{font-size:18px;font-weight:600;line-height:1.35}
+.theme{flex:none;width:44px;height:44px;border:0;border-radius:var(--ad-r-pill);background:var(--ad-fill);color:var(--ad-text);display:grid;place-items:center;cursor:pointer}
+.theme svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.theme .sun,[data-theme=dark] .theme .moon{display:none}
+[data-theme=dark] .theme .sun{display:block}
+.theme[hidden]{display:none}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--ad-blue);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 24px;border-radius:var(--ad-r-pill);background:var(--ad-blue);color:var(--on-accent);font-size:15px;font-weight:600;white-space:nowrap}
+.btn:hover{text-decoration:none;filter:brightness(.9)}
+.btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.desc{color:var(--ad-sub);font-size:14px}
+.meta{font-size:13px;color:var(--ad-sub);display:flex;flex-wrap:wrap;gap:0 12px;align-items:center;font-variant-numeric:tabular-nums}
+.meta a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
+.note{color:var(--warn);font-size:13px;font-weight:600}
+footer{margin-top:24px;color:var(--ad-sub);font-size:13px;padding:0 4px}
+"""
+
+HEAD_JS = """
+(function(){var t;try{t=localStorage.getItem('modu-theme')}catch(x){}
+if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+document.documentElement.dataset.theme=t;document.documentElement.classList.add('js')})();
+"""
+
+# 더 새 릴리스가 있으면 바꾼다. 실패하면 HTML 에 적힌 버전과 주소가 그대로 남는다.
+APP_JS = """
+(function(){
+ var root=document.documentElement,btn=document.querySelector('.theme');
+ function label(){btn.setAttribute('aria-label',root.dataset.theme==='dark'?'라이트 모드로 바꾸기':'다크 모드로 바꾸기')}
+ btn.hidden=false;label();
+ btn.addEventListener('click',function(){
+  root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';label();
+  try{localStorage.setItem('modu-theme',root.dataset.theme)}catch(x){}
+ });
+ function newer(a,b){
+  var x=a.split('.'),y=b.split('.');
+  for(var i=0;i<Math.max(x.length,y.length);i++){var d=(parseInt(x[i],10)||0)-(parseInt(y[i],10)||0);if(d)return d>0}
+  return false;
+ }
+ function apply(el,d){
+  if(!newer(d.v,el.dataset.ver))return;
+  el.dataset.ver=d.v;
+  el.querySelector('.ver').textContent='최신 버전 '+d.v;
+  el.querySelector('.btn').href=d.u;
+ }
+ document.querySelectorAll('[data-repo]').forEach(function(el){
+  var repo=el.dataset.repo,key='modu-rel:'+repo;
+  try{var c=JSON.parse(sessionStorage.getItem(key));if(c&&Date.now()-c.t<600000){apply(el,c);return}}catch(x){}
+  var ctl=new AbortController(),timer=setTimeout(function(){ctl.abort()},6000);
+  fetch('https://api.github.com/repos/'+repo+'/releases/latest',{signal:ctl.signal,headers:{Accept:'application/vnd.github+json'}})
+  .then(function(r){if(!r.ok)throw 0;return r.json()})
+  .then(function(j){
+   var exe=(j.assets||[]).filter(function(a){return /\\.exe$/i.test(a.name)});
+   var a=exe.filter(function(a){return /-setup-/i.test(a.name)})[0]||exe[0];
+   if(!a||!/^https:\\/\\/github\\.com\\//.test(a.browser_download_url))throw 0;
+   var d={v:String(j.tag_name).replace(/^v/,''),u:a.browser_download_url,t:Date.now()};
+   apply(el,d);try{sessionStorage.setItem(key,JSON.stringify(d))}catch(x){}
+  })
+  .catch(function(){})
+  .finally(function(){clearTimeout(timer)});
+ });
+})();
+"""
+
+TOGGLE = """<button class="theme" type="button" hidden aria-label="테마 바꾸기">
+<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></svg>
+</button>"""
+
+DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>'
+
+FOOT = ("<footer><p>코드 서명이 없어 처음 설치할 때 Windows SmartScreen 경고가 뜰 수 있습니다. "
+        "경고 창에서 <span class='nb'>‘추가 정보’를</span> 누른 뒤 <span class='nb'>‘실행’을</span> 누르면 설치됩니다.</p></footer>")
+
+
+def parts(a):
+    return {
+        "name": e(a["name"]),
+        "desc": e(a["desc"]),
+        "icon": lambda size: f'<img class="icon" src="{data_uri(SRC / "icons" / a["icon"], "image/png")}" width="{size}" height="{size}" alt="">',
+        "note": f'<span class="note">{e(a["note"])}</span>' if a["note"] else "",
+        "btn": f'<a class="btn" href="{e(a["url"])}" aria-label="{e(a["name"])} 설치 파일 다운로드">{DL}다운로드</a>',
+        "ver": f'<span class="ver">최신 버전 {e(a["ver"])}</span>',
+        "gh": f'<a href="https://github.com/{e(a["repo"])}" aria-label="{e(a["name"])} GitHub">GitHub</a>',
+        "attr": f'data-repo="{e(a["repo"])}" data-ver="{e(a["ver"])}"',
+    }
+
+
+def ofl_comment():
+    text = (SRC / "Pretendard-LICENSE.txt").read_text(encoding="utf-8").replace("-->", "- ->")
+    return ("<!--\nEmbedded font \"ModuSans\" is a subset of Pretendard, renamed as required by the license.\n\n"
+            + text + "-->")
+
+
+def page(title, width, css, body, font_css, extra_js=""):
+    return f"""<!doctype html>
+<html lang="ko">
+{ofl_comment() if font_css else ""}
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title>
+<script>{HEAD_JS}</script>
+<style>{font_css}{BASE_CSS}:root{{--w:{width}px}}{css}</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><h1>모두의 앱</h1><p>Windows용 무료 오픈소스 앱의 최신 설치 파일</p></div>{TOGGLE}</header>
+<main>{body}</main>
+{FOOT}
+</div>
+<script>{APP_JS}{extra_js}</script>
+</body>
+</html>
+"""
+
+
+# B: 앱을 고르면 그 앱 하나를 크게 보여 준다. JS 가 없으면 전부 펼쳐 보인다.
+def design():
+    css = """
+.split{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start}
+.pick{display:none;list-style:none;background:var(--ad-card);border-radius:var(--ad-r-card);padding:8px}
+.js .pick{display:grid;gap:4px}
+.pick button{width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;border-radius:var(--ad-r-box);background:none;color:var(--ad-text);font:600 15px var(--ad-font);text-align:left;cursor:pointer}
+.pick button[aria-selected=true]{background:var(--ad-fill)}
+.panels{display:grid;gap:16px}
+html:not(.js) .split{grid-template-columns:minmax(0,1fr)}
+.panel{background:var(--ad-card);border-radius:var(--ad-r-card);padding:40px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;min-height:420px;justify-content:center}
+.panel[hidden]{display:none}
+.panel h2{font-size:28px;font-weight:700}
+.panel .desc{font-size:16px;max-width:28em}
+.panel .btn{min-height:52px;font-size:17px;padding:0 40px;margin-top:12px;width:100%;max-width:320px}
+.panel .meta{justify-content:center}
+@media(max-width:640px){
+ .split{grid-template-columns:minmax(0,1fr);gap:12px}
+ .js .pick{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+ .pick button{flex-direction:column;gap:6px;padding:10px 4px;font-size:13px;text-align:center}
+ .panel{padding:32px 16px;min-height:0}
+}
+"""
+    picks = panels = ""
+    for i, a in enumerate(APPS):
+        p = parts(a)
+        aid = e(a["id"])
+        picks += (f'<li role="presentation"><button type="button" role="tab" id="t-{aid}" aria-controls="{aid}" '
+                  f'aria-selected="{"true" if i == 0 else "false"}">{p["icon"](36)}<span>{p["name"]}</span></button></li>')
+        panels += f"""<section class="panel" id="{aid}" aria-label="{p['name']}" {p['attr']}>{p['icon'](128)}
+<h2>{p['name']}</h2><p class="desc">{p['desc']}</p>{p['note']}{p['btn']}<div class="meta">{p['ver']}{p['gh']}</div></section>
+"""
+    js = """
+(function(){
+ var tabs=[].slice.call(document.querySelectorAll('.pick button'));
+ function show(id,write){
+  if(!tabs.some(function(t){return t.getAttribute('aria-controls')===id}))id=tabs[0].getAttribute('aria-controls');
+  tabs.forEach(function(t){
+   var on=t.getAttribute('aria-controls')===id;
+   t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;
+   document.getElementById(t.getAttribute('aria-controls')).hidden=!on;
+  });
+  if(write)try{history.replaceState(null,'','#'+id)}catch(x){}
+ }
+ tabs.forEach(function(t){
+  var panel=document.getElementById(t.getAttribute('aria-controls'));
+  panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',t.id);panel.tabIndex=0;
+ });
+ tabs.forEach(function(t,i){
+  t.addEventListener('click',function(){show(t.getAttribute('aria-controls'),true)});
+  t.addEventListener('keydown',function(ev){
+   var d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[ev.key];if(!d)return;
+   ev.preventDefault();var n=tabs[(i+d+tabs.length)%tabs.length];n.focus();n.click();
+  });
+ });
+ show(location.hash.slice(1),false);
+ addEventListener('hashchange',function(){show(location.hash.slice(1),false)});
+})();
+"""
+    body = f'<div class="split"><ul class="pick" role="tablist" aria-label="앱 고르기">{picks}</ul><div class="panels">{panels}</div></div>'
+    return 840, css, body, js
+
+
+def font_face(texts):
+    """쓰인 글자만 담은 Pretendard. fontTools 가 없으면 시스템 글꼴을 쓴다."""
+    try:
+        from fontTools import subset
+    except ImportError:
+        raise SystemExit("fontTools 없음: .venv 를 확인")
+    chars = set("".join(texts)) | {chr(c) for c in range(32, 127)}
+    opt = subset.Options(flavor="woff2", layout_features=["*"])
+    font = subset.load_font(str(SRC / "PretendardVariable.woff2"), opt)
+    s = subset.Subsetter(opt)
+    s.populate(text="".join(chars))
+    s.subset(font)
+    # OFL 의 예약 글꼴 이름: 일부만 담은 수정본은 원래 이름을 쓰지 않는다.
+    for rec in font["name"].names:
+        if rec.nameID not in (0, 7, 13, 14) and "Pretendard" in rec.toUnicode():
+            rec.string = rec.toUnicode().replace("Pretendard", "ModuSans")
+    if "CFF " in font:
+        raise SystemExit("CFF 글꼴은 내부 이름 변경이 따로 필요함")
+    buf = io.BytesIO()
+    subset.save_font(font, buf, opt)
+    uri = "data:font/woff2;base64," + base64.b64encode(buf.getvalue()).decode()
+    return f'@font-face{{font-family:"ModuSans";font-weight:45 920;font-display:swap;src:url("{uri}") format("woff2")}}'
+
+
+def main():
+    width, css, body, js = design()
+    face = font_face([Path(__file__).read_text(encoding="utf-8"), (SRC / "apps.json").read_text(encoding="utf-8")])
+    (OUT / "index.html").write_text(page("모두의 앱 다운로드", width, css, body, face, js), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
