@@ -186,6 +186,11 @@ def page(title, width, css, body, font_css, extra_js=""):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
+<link rel="icon" href="favicon.ico?v=1" sizes="48x48">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
+<link rel="manifest" href="site.webmanifest?v=1">
 <script>{HEAD_JS}</script>
 <style>{font_css}{BASE_CSS}:root{{--w:{width}px}}{css}</style>
 </head>

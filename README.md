@@ -9,3 +9,5 @@ https://modu.life-debugging.com
 - 게시 대상: `docs/` (GitHub Pages)
 
 코드는 MIT. 내장 글꼴은 Pretendard 부분 집합(SIL OFL, `src/Pretendard-LICENSE.txt`)이다.
+
+아이콘 글자는 Jua(탭), Nanum Pen Script(큰 아이콘) 글꼴(SIL OFL)의 윤곽선이다. 원본은 `src/favicon/`.
