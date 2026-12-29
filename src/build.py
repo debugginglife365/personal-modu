@@ -30,8 +30,26 @@ def latest_release(repo):
     return re.sub(r"^v", "", rel["tag_name"]), pick["browser_download_url"]
 
 
+def android_release(repo, prefix):
+    """휴대폰판은 latest 로 표시하지 않으므로 태그 머리말로 찾는다. (버전, apk 주소)"""
+    out = subprocess.run(["gh", "api", f"repos/{repo}/releases?per_page=50"], check=True, capture_output=True, text=True).stdout
+    found = []
+    for rel in json.loads(out):
+        tag = rel["tag_name"]
+        apk = [x for x in rel["assets"] if x["name"].lower().endswith(".apk")]
+        if tag.startswith(prefix) and apk and not rel["draft"]:
+            ver = tag[len(prefix):]
+            found.append((tuple(int(n) for n in ver.split(".")), ver, apk[0]["browser_download_url"]))
+    if not found:
+        raise SystemExit(f"{repo}: {prefix} 릴리스에 .apk 가 없음")
+    _, ver, url = max(found)
+    return ver, url
+
+
 for _a in APPS:
     _a["ver"], _a["url"] = latest_release(_a["repo"])
+    if _a.get("android"):
+        _a["apk_ver"], _a["apk_url"] = android_release(_a["repo"], _a["android"])
 
 
 def data_uri(path, mime):
@@ -106,7 +124,7 @@ APP_JS = """
  function apply(el,d){
   if(!newer(d.v,el.dataset.ver))return;
   el.dataset.ver=d.v;
-  el.querySelector('.ver').textContent='최신 버전 '+d.v;
+  el.querySelector('.ver').textContent='Windows 버전 '+d.v;
   el.querySelector('.btn').href=d.u;
  }
  document.querySelectorAll('[data-repo]').forEach(function(el){
@@ -136,7 +154,7 @@ TOGGLE = """<button class="theme" type="button" hidden aria-label="테마 바꾸
 DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>'
 
 FOOT = ("<footer><p>코드 서명이 없어 처음 설치할 때 Windows SmartScreen 경고가 뜰 수 있습니다. "
-        "경고 창에서 <span class='nb'>‘추가 정보’를</span> 누른 뒤 <span class='nb'>‘실행’을</span> 누르면 설치됩니다.</p></footer>")
+        "경고 창에서 <span class='nb'>‘추가 정보’를</span> 누른 뒤 <span class='nb'>‘실행’을</span> 누르면 설치됩니다. Android는 처음 한 번 <span class='nb'>‘출처를 알 수 없는 앱’</span> 허용이 필요합니다.</p></footer>")
 
 
 def parts(a):
@@ -145,8 +163,10 @@ def parts(a):
         "desc": e(a["desc"]),
         "icon": lambda size: f'<img class="icon" src="{data_uri(SRC / "icons" / a["icon"], "image/png")}" width="{size}" height="{size}" alt="">',
         "note": f'<span class="note">{e(a["note"])}</span>' if a["note"] else "",
-        "btn": f'<a class="btn" href="{e(a["url"])}" aria-label="{e(a["name"])} 설치 파일 다운로드">{DL}다운로드</a>',
-        "ver": f'<span class="ver">최신 버전 {e(a["ver"])}</span>',
+        "btn": f'<a class="btn" href="{e(a["url"])}" aria-label="{e(a["name"])} Windows 설치 파일 다운로드">{DL}Windows 다운로드</a>',
+        "apk": (f'<a class="btn apk" href="{e(a["apk_url"])}" aria-label="{e(a["name"])} Android 설치 파일 다운로드">{DL}Android 다운로드</a>'
+                f'<span class="meta">Android 버전 {e(a["apk_ver"])}</span>') if a.get("android") else "",
+        "ver": f'<span class="ver">Windows 버전 {e(a["ver"])}</span>',
         "gh": f'<a href="https://github.com/{e(a["repo"])}" aria-label="{e(a["name"])} GitHub">GitHub</a>',
         "attr": f'data-repo="{e(a["repo"])}" data-ver="{e(a["ver"])}"',
     }
@@ -171,7 +191,7 @@ def page(title, width, css, body, font_css, extra_js=""):
 </head>
 <body>
 <div class="wrap">
-<header><div><h1>모두의 앱</h1><p>Windows용 무료 오픈소스 앱의 최신 설치 파일</p></div>{TOGGLE}</header>
+<header><div><h1>모두의 앱</h1><p>Windows·Android 무료 오픈소스 앱의 최신 설치 파일</p></div>{TOGGLE}</header>
 <main>{body}</main>
 {FOOT}
 </div>
@@ -196,6 +216,7 @@ html:not(.js) .split{grid-template-columns:minmax(0,1fr)}
 .panel h2{font-size:28px;font-weight:700}
 .panel .desc{font-size:16px;max-width:28em}
 .panel .btn{min-height:52px;font-size:17px;padding:0 40px;margin-top:12px;width:100%;max-width:320px}
+.panel .btn.apk{margin-top:0}
 .panel .meta{justify-content:center}
 @media(max-width:640px){
  .split{grid-template-columns:minmax(0,1fr);gap:12px}
@@ -211,7 +232,7 @@ html:not(.js) .split{grid-template-columns:minmax(0,1fr)}
         picks += (f'<li role="presentation"><button type="button" role="tab" id="t-{aid}" aria-controls="{aid}" '
                   f'aria-selected="{"true" if i == 0 else "false"}">{p["icon"](36)}<span>{p["name"]}</span></button></li>')
         panels += f"""<section class="panel" id="{aid}" aria-label="{p['name']}" {p['attr']}>{p['icon'](128)}
-<h2>{p['name']}</h2><p class="desc">{p['desc']}</p>{p['note']}{p['btn']}<div class="meta">{p['ver']}{p['gh']}</div></section>
+<h2>{p['name']}</h2><p class="desc">{p['desc']}</p>{p['note']}{p['btn']}{p['apk']}<div class="meta">{p['ver']}{p['gh']}</div></section>
 """
     js = """
 (function(){

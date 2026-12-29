@@ -1,5 +1,5 @@
 [
-  {"id":"pdf","name":"모두의 PDF","desc":"PDF 보기, 합치기, 나누기, 개인정보 가리기를 내 PC 안에서 합니다.","repo":"debugginglife365/personal-modu-pdf","icon":"pdf.png","note":""},
+  {"id":"pdf","name":"모두의 PDF","desc":"PDF 보기, 합치기, 나누기, 개인정보 가리기를 내 PC 안에서 합니다.","repo":"debugginglife365/personal-modu-pdf","android":"mobile-v","icon":"pdf.png","note":""},
   {"id":"zip","name":"모두의 ZIP","desc":"파일 이름이 깨지지 않고 광고가 없는 압축 프로그램입니다.","repo":"debugginglife365/personal-modu-zip","icon":"zip.png","note":""},
   {"id":"capture","name":"모두의 캡쳐","desc":"화면을 캡처하고 한국어 개인정보를 기기 안에서 가려 줍니다. 자동 가림은 빠뜨릴 수 있어 확인이 필요합니다.","repo":"debugginglife365/personal-modu-capture","icon":"capture.png","note":"개발 중인 시험판"}
 ]
