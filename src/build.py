@@ -52,6 +52,27 @@ for _a in APPS:
         _a["apk_ver"], _a["apk_url"] = android_release(_a["repo"], _a["android"])
 
 
+def mac_release(repo, prefix):
+    """Mac판도 latest 로 표시하지 않는다. (버전, zip 주소)"""
+    out = subprocess.run(["gh", "api", f"repos/{repo}/releases?per_page=50"], check=True, capture_output=True, text=True).stdout
+    found = []
+    for rel in json.loads(out):
+        tag = rel["tag_name"]
+        files = [x for x in rel["assets"] if x["name"].lower().endswith(".zip")]
+        if tag.startswith(prefix) and files and not rel["draft"]:
+            ver = tag[len(prefix):]
+            found.append((tuple(int(n) for n in ver.split(".")), ver, files[0]["browser_download_url"]))
+    if not found:
+        raise SystemExit(f"{repo}: {prefix} 릴리스에 .zip 이 없음")
+    _, ver, url = max(found)
+    return ver, url
+
+
+for _a in APPS:
+    if _a.get("mac"):
+        _a["mac_ver"], _a["mac_url"] = mac_release(_a["repo"], _a["mac"])
+
+
 def data_uri(path, mime):
     return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
 
@@ -153,8 +174,11 @@ TOGGLE = """<button class="theme" type="button" hidden aria-label="테마 바꾸
 
 DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>'
 
+WIN_LOGO = '<svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M3 5.5l7.5-1.05v7.050H3zM11.5 4.300L21 3v8.500h-9.500zM3 12.500h7.500v7.050L3 18.500zM11.500 12.500H21V21l-9.500-1.300z"/></svg>'
+MAC_LOGO = '<svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>'
+
 FOOT = ("<footer><p>코드 서명이 없어 처음 설치할 때 Windows SmartScreen 경고가 뜰 수 있습니다. "
-        "경고 창에서 <span class='nb'>‘추가 정보’를</span> 누른 뒤 <span class='nb'>‘실행’을</span> 누르면 설치됩니다. Android는 처음 한 번 <span class='nb'>‘출처를 알 수 없는 앱’</span> 허용이 필요합니다.</p></footer>")
+        "경고 창에서 <span class='nb'>‘추가 정보’를</span> 누른 뒤 <span class='nb'>‘실행’을</span> 누르면 설치됩니다. Mac은 처음 열 때 막히면 <span class='nb'>‘시스템 설정 → 개인정보 보호 및 보안’에서</span> <span class='nb'>‘그래도 열기’를</span> 누르세요. Android는 처음 한 번 <span class='nb'>‘출처를 알 수 없는 앱’</span> 허용이 필요합니다.</p></footer>")
 
 
 def parts(a):
@@ -163,9 +187,11 @@ def parts(a):
         "desc": e(a["desc"]),
         "icon": lambda size: f'<img class="icon" src="{data_uri(SRC / "icons" / a["icon"], "image/png")}" width="{size}" height="{size}" alt="">',
         "note": f'<span class="note">{e(a["note"])}</span>' if a["note"] else "",
-        "btn": f'<a class="btn" href="{e(a["url"])}" aria-label="{e(a["name"])} Windows 설치 파일 다운로드">{DL}Windows 다운로드</a>',
+        "btn": f'<a class="btn" href="{e(a["url"])}" aria-label="{e(a["name"])} Windows 설치 파일 다운로드">{WIN_LOGO}Windows 다운로드</a>',
         "apk": (f'<a class="btn apk" href="{e(a["apk_url"])}" aria-label="{e(a["name"])} Android 설치 파일 다운로드">{DL}Android 다운로드</a>'
                 f'<span class="meta">Android 버전 {e(a["apk_ver"])}</span>') if a.get("android") else "",
+        "mac": (f'<a class="btn mac" href="{e(a["mac_url"])}" aria-label="{e(a["name"])} Mac 앱 다운로드">{MAC_LOGO}Mac 다운로드</a>'
+                f'<span class="meta">Mac 버전 {e(a["mac_ver"])} · Apple Silicon</span>') if a.get("mac") else "",
         "ver": f'<span class="ver">Windows 버전 {e(a["ver"])}</span>',
         "gh": f'<a href="https://github.com/{e(a["repo"])}" aria-label="{e(a["name"])} GitHub">GitHub</a>',
         "attr": f'data-repo="{e(a["repo"])}" data-ver="{e(a["ver"])}"',
@@ -196,7 +222,7 @@ def page(title, width, css, body, font_css, extra_js=""):
 </head>
 <body>
 <div class="wrap">
-<header><div><h1>모두의 앱</h1><p>Windows·Android 무료 오픈소스 앱의 최신 설치 파일</p></div>{TOGGLE}</header>
+<header><div><h1>모두의 앱</h1><p>Windows·macOS·Android 무료 오픈소스 앱의 최신 설치 파일</p></div>{TOGGLE}</header>
 <main>{body}</main>
 {FOOT}
 </div>
@@ -224,7 +250,7 @@ html:not(.js) .split{grid-template-columns:minmax(0,1fr)}
 .feat li{position:relative;padding-left:22px}
 .feat li::before{content:"✓";position:absolute;left:0;color:#0066d6;font-weight:700}
 .panel .btn{min-height:52px;font-size:17px;padding:0 40px;margin-top:12px;width:100%;max-width:320px}
-.panel .btn.apk{margin-top:0}
+.panel .btn.apk,.panel .btn.mac{margin-top:0}
 .panel .meta{justify-content:center}
 @media(max-width:640px){
  .split{grid-template-columns:minmax(0,1fr);gap:12px}
@@ -240,7 +266,7 @@ html:not(.js) .split{grid-template-columns:minmax(0,1fr)}
         picks += (f'<li role="presentation"><button type="button" role="tab" id="t-{aid}" aria-controls="{aid}" '
                   f'aria-selected="{"true" if i == 0 else "false"}">{p["icon"](36)}<span>{p["name"]}</span></button></li>')
         panels += f"""<section class="panel" id="{aid}" aria-label="{p['name']}" {p['attr']}>{p['icon'](128)}
-<h2>{p['name']}</h2><p class="desc">{e(a["why"])}</p><ul class="feat">{"".join("<li>"+e(x)+"</li>" for x in a["features"])}</ul>{p['note']}{p['btn']}{p['apk']}<div class="meta">{p['ver']}{p['gh']}</div></section>
+<h2>{p['name']}</h2><p class="desc">{e(a["why"])}</p><ul class="feat">{"".join("<li>"+e(x)+"</li>" for x in a["features"])}</ul>{p['note']}{p['btn']}{p['apk']}{p['mac']}<div class="meta">{p['ver']}{p['gh']}</div></section>
 """
     js = """
 (function(){
