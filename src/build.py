@@ -235,13 +235,14 @@ def page(title, width, css, body, font_css, extra_js=""):
 # B: 앱을 고르면 그 앱 하나를 크게 보여 준다. JS 가 없으면 전부 펼쳐 보인다.
 def design():
     css = """
-.intro{padding:56px 0 44px;max-width:760px}.intro h2{font-size:clamp(32px,5vw,52px);font-weight:800;line-height:1.2;letter-spacing:-.04em}.intro p{color:var(--ad-sub);font-size:17px;margin-top:16px}.pick{display:flex;gap:8px;flex-wrap:wrap;list-style:none;margin:0 0 24px}.pick a{display:block;padding:10px 16px;border-radius:var(--ad-r-pill);background:var(--ad-card);font-size:14px;font-weight:600}.panels{display:grid;gap:20px}.panel{background:var(--ad-card);border-radius:var(--ad-r-card);padding:36px;scroll-margin-top:20px}.app-head{display:flex;gap:14px;align-items:center}.app-head h2{font-size:22px;font-weight:700}.app-head .desc{font-size:13px}.panel-grid{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;margin-top:24px}.copy h3{font-size:28px;line-height:1.3;letter-spacing:-.03em}.copy>p{color:var(--ad-sub);font-size:15px;margin:12px 0}.feat{list-style:none;margin:16px 0;display:grid;gap:0;font-size:15px}.feat li{border-bottom:1px solid var(--ad-line);padding:10px 0}.visual{border:1px solid var(--ad-line);border-radius:var(--ad-r-box);overflow:hidden;background:var(--ad-fill)}.visual img{display:block;width:100%;height:auto}.visual figcaption{font-size:12px;color:var(--ad-sub);padding:8px 12px}.downloads{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:20px}.downloads .btn{padding:0 18px;font-size:14px}.download-group{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.download-group .meta{padding-left:4px}.versions{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin-top:8px}.versions .meta{display:inline-flex}.warning{font-size:13px;color:var(--ad-sub);margin-top:10px}.warning a{color:var(--link)}@media(max-width:700px){.intro{padding:36px 0 28px}.panel{padding:24px 20px}.panel-grid{grid-template-columns:1fr;gap:20px}.copy h3{font-size:24px}.downloads .btn{flex:1 1 auto}.visual{max-width:100%}}
+.overview-title{margin:8px 0 14px;font-size:18px;font-weight:700}.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;list-style:none;margin:0 0 24px}.pick a{display:flex;align-items:flex-start;gap:12px;min-height:112px;padding:18px;border:2px solid transparent;border-radius:var(--ad-r-card);background:var(--ad-card);color:var(--ad-text)}.pick a:hover{text-decoration:none;border-color:var(--ad-line)}.pick a[aria-current=true]{border-color:var(--ad-blue)}.pick .icon{flex:none;width:44px;height:44px}.pick strong{display:block;font-size:16px;line-height:1.3}.pick .summary{display:block;color:var(--ad-sub);font-size:13px;line-height:1.45;margin-top:6px}.panel[hidden]{display:none}@media(max-width:700px){.pick{grid-template-columns:1fr;gap:8px}.pick a{min-height:0;padding:14px 16px}.pick .icon{width:40px;height:40px}}
+.panels{display:grid;gap:20px}.panel{background:var(--ad-card);border-radius:var(--ad-r-card);padding:36px;scroll-margin-top:20px}.app-head{display:flex;gap:14px;align-items:center}.app-head h2{font-size:22px;font-weight:700}.app-head .desc{font-size:13px}.panel-grid{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;margin-top:24px}.copy h3{font-size:28px;line-height:1.3;letter-spacing:-.03em}.copy>p{color:var(--ad-sub);font-size:15px;margin:12px 0}.feat{list-style:none;margin:16px 0;display:grid;gap:0;font-size:15px}.feat li{border-bottom:1px solid var(--ad-line);padding:10px 0}.visual{border:1px solid var(--ad-line);border-radius:var(--ad-r-box);overflow:hidden;background:var(--ad-fill)}.visual img{display:block;width:100%;height:auto}.visual figcaption{font-size:12px;color:var(--ad-sub);padding:8px 12px}.downloads{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:20px}.downloads .btn{padding:0 18px;font-size:14px}.download-group{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.download-group .meta{padding-left:4px}.versions{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin-top:8px}.versions .meta{display:inline-flex}.warning{font-size:13px;color:var(--ad-sub);margin-top:10px}.warning a{color:var(--link)}@media(max-width:700px){.intro{padding:36px 0 28px}.panel{padding:24px 20px}.panel-grid{grid-template-columns:1fr;gap:20px}.copy h3{font-size:24px}.downloads .btn{flex:1 1 auto}.visual{max-width:100%}}
 """
     picks = panels = ""
     for a in APPS:
         p = parts(a)
         aid = e(a["id"])
-        picks += f'<li><a href="#{aid}">{p["name"]}</a></li>'
+        picks += f'<li><a href="#{aid}" aria-controls="{aid}">{p["icon"](44)}<span><strong>{p["name"]}</strong><span class="summary">{p["desc"]}</span></span></a></li>'
         path = SRC / "visuals" / a["visual"] if a.get("visual") else SRC / "icons" / a["icon"]
         mime = "image/svg+xml" if path.suffix == ".svg" else "image/png"
         caption = a.get("caption", a["name"] + " 아이콘")
@@ -253,8 +254,24 @@ def design():
 <div class="panel-grid"><div class="copy"><h3>{e(headline)}</h3><p>{e(a['why'])}</p><ul class="feat">{"".join("<li>"+e(x)+"</li>" for x in a['features'])}</ul>{caution}
 <div class="downloads"><div class="download-group">{p['btn']}<span class="meta">{p['ver']}</span></div><div class="download-group">{p['mac']}</div><div class="download-group">{p['apk']}</div></div><div class="versions meta">{p['gh']}</div></div>
 <figure class="visual"><img src="{data_uri(path,mime)}" alt="{e(caption)}" loading="lazy"><figcaption>{e(caption)}</figcaption></figure></div></section>'''
-    body = f'<div class="intro"><h2>내가 필요한 작업,<br>모두의 앱으로 간편하게</h2><p>문서를 정리하고, 압축을 풀고, 화면을 캡처하세요. 무료 오픈소스 앱을 내 기기에 설치해 사용할 수 있습니다.</p></div><nav aria-label="앱 바로가기"><ul class="pick">{picks}</ul></nav><div class="panels">{panels}</div>'
-    return 1120, css, body, ""
+    body = f'<h2 class="overview-title">앱을 선택해 자세히 살펴보세요</h2><nav aria-label="앱 고르기"><ul class="pick">{picks}</ul></nav><div class="panels">{panels}</div>'
+    js = """
+(function(){
+ var links=[].slice.call(document.querySelectorAll('.pick a'));
+ function show(id){
+  var valid=links.some(function(a){return a.getAttribute('aria-controls')===id});
+  links.forEach(function(a){
+   var selected=valid&&a.getAttribute('aria-controls')===id;
+   if(selected)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current');
+   document.getElementById(a.getAttribute('aria-controls')).hidden=!selected;
+  });
+ }
+ links.forEach(function(a){a.addEventListener('click',function(){show(a.getAttribute('aria-controls'))})});
+ addEventListener('hashchange',function(){show(location.hash.slice(1))});
+ show(location.hash.slice(1));
+})();
+"""
+    return 1120, css, body, js
 
 
 def font_face(texts):
